@@ -1,0 +1,16 @@
+[Unit]
+Description=Exiled Exchange 2 price check overlay for Steam Deck Gaming Mode
+# start and stop together with Gaming Mode
+PartOf=gamescope-session.target
+After=gamescope-session.target
+
+[Service]
+ExecStart=%h/.local/share/ee2-deck/ee2-deck.sh
+EnvironmentFile=-%h/.config/ee2-deck/env
+Restart=on-failure
+RestartSec=5
+# EE2 doesn't exit on SIGTERM promptly
+TimeoutStopSec=5
+
+[Install]
+WantedBy=gamescope-session.target

@@ -1,0 +1,51 @@
+name: Steam Deck release
+
+# Builds the Linux AppImage with the Steam Deck mode and publishes it with the
+# install scripts as a GitHub release. Run by pushing a tag like deck-v0.16.4-1.
+on:
+  push:
+    tags:
+      - 'deck-v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  appimage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: npm ci
+        working-directory: ./renderer
+      - run: npm run build
+        working-directory: ./renderer
+      - run: npm ci
+        working-directory: ./main
+      - run: npm run build
+        working-directory: ./main
+      - run: >
+          npx electron-builder build --linux AppImage --x64 --publish never
+          -c.appImage.artifactName=ExiledExchange2.AppImage
+        working-directory: ./main
+      - name: Collect release files
+        run: |
+          mkdir release
+          cp main/dist/ExiledExchange2.AppImage deck/ee2-deck.sh deck/ee2-deck.service deck/uninstall.sh release/
+          # install.sh downloads the other files from this repository's releases
+          sed "s|__GITHUB_REPOSITORY__|${GITHUB_REPOSITORY}|" deck/install.sh > release/install.sh
+          chmod +x release/*.sh release/ExiledExchange2.AppImage
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "$GITHUB_REF_NAME" release/*
+          --title "Steam Deck $GITHUB_REF_NAME" --generate-notes
+      - uses: actions/upload-artifact@v7
+        with:
+          name: steamdeck-release
+          path: release/

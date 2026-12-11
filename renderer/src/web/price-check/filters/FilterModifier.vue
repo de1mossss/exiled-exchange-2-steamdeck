@@ -1,5 +1,5 @@
 <template>
-  <div :class="$style['filter']">
+  <div :class="$style['filter']" data-gamepad="row">
     <div v-if="showSourceInfo" :class="$style['mods']">
       <div class="py-1 pl-5" v-for="(source, idx) of filter.sources" :key="idx">
         <source-info :source="source" :filter="filter" />

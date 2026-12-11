@@ -4,6 +4,7 @@
     <button @click="emit('click')" class="truncate">{{ title }}</button>
     <button
       @click.stop="emit('close')"
+      data-gamepad-skip
       tabindex="-1"
       :class="[$style.button, $style.close]"
       title="Close"

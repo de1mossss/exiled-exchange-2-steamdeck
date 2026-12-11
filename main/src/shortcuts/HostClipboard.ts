@@ -107,7 +107,7 @@ export class HostClipboard {
   }
 }
 
-function isPoeItem(text: string) {
+export function isPoeItem(text: string) {
   return LANGUAGE_DETECTOR.find(
     ({ firstLine, uncutSkillGemLine }) =>
       text.startsWith(firstLine) || text.startsWith(uncutSkillGemLine),

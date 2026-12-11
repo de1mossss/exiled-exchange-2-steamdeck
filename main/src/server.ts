@@ -1,4 +1,4 @@
-import { WebSocketServer, type WebSocket } from "ws";
+import { WebSocketServer, WebSocket } from "ws";
 import { type AddressInfo } from "net";
 import { createServer } from "http";
 import { EventEmitter } from "events";
@@ -13,7 +13,7 @@ import type { Logger } from "./RemoteLogger";
 
 export const server = createServer();
 const websocketServer = new WebSocketServer({ noServer: true });
-let lastActiveClient: WebSocket;
+let lastActiveClient: WebSocket | undefined;
 
 addFileUploadRoutes(server);
 
@@ -65,6 +65,14 @@ export function sendEventTo(
       client.send(msg);
     }
   } else {
+    if (lastActiveClient?.readyState !== WebSocket.OPEN) {
+      // the last active client may be gone, or none has connected yet
+      const open = [...websocketServer.clients].find(
+        (client) => client.readyState === WebSocket.OPEN,
+      );
+      if (!open) return;
+      lastActiveClient = open;
+    }
     lastActiveClient.send(msg);
   }
 }

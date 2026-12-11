@@ -77,6 +77,7 @@ export type IpcEvent =
   // events that have meaning only in Overlay mode:
   | IpcOverlayAttached
   | IpcFocusChange
+  | IpcGamepadAction
   | IpcVisibility
   | IpcFocusGame
   | IpcOverlayRenderState
@@ -110,6 +111,32 @@ type IpcFocusChange = Event<
     game: boolean;
     overlay: boolean;
     usingHotkey: boolean;
+  }
+>;
+
+// Steam Deck Gaming Mode: controller input read by the main process,
+// because gamescope never gives input focus to the overlay window.
+export type GamepadAction =
+  | "up"
+  | "down"
+  | "left"
+  | "right"
+  | "max-down"
+  | "max-up"
+  | "toggle"
+  | "edit"
+  | "search"
+  // B: leave settings, or ask the main process to close the overlay
+  | "back"
+  | "settings"
+  | "scroll";
+
+type IpcGamepadAction = Event<
+  "MAIN->OVERLAY::gamepad",
+  {
+    action: GamepadAction;
+    // for "scroll": pixels, positive is down
+    amount?: number;
   }
 >;
 

@@ -115,7 +115,9 @@
       {{ errorFix }}
     </div>
     <template #actions>
-      <button class="btn" @click="execSearch">{{ t("Retry") }}</button>
+      <button class="btn" data-gamepad="search" @click="execSearch">
+        {{ t("Retry") }}
+      </button>
       <button class="btn" @click="openTradeLink">{{ t("Browser") }}</button>
     </template>
   </ui-error-box>

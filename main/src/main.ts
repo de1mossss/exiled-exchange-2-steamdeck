@@ -9,6 +9,14 @@ import { GameWindow } from "./windowing/GameWindow";
 import { OverlayWindow } from "./windowing/OverlayWindow";
 import { GameConfig } from "./host-files/GameConfig";
 import { Shortcuts } from "./shortcuts/Shortcuts";
+import {
+  ClipboardWatcher,
+  CLIPBOARD_WATCH_FLAG,
+} from "./shortcuts/ClipboardWatcher";
+import {
+  GamescopeMode,
+  GAMESCOPE_OVERLAY_FLAG,
+} from "./gamescope/GamescopeMode";
 import { AppUpdater } from "./AppUpdater";
 import { AppTray } from "./AppTray";
 import { OverlayVisibility } from "./windowing/OverlayVisibility";
@@ -124,8 +132,18 @@ let tray: AppTray;
             fileWriter.restart(cfg.libraryAlpha, cfg.libraryOutputPath);
           },
         );
-        uIOhook.start();
-        console.log("uIOhook started");
+        if (process.argv.includes(GAMESCOPE_OVERLAY_FLAG)) {
+          // Steam Deck Gaming Mode: controller-driven overlay
+          const gamescope = new GamescopeMode(eventPipe, logger, overlay);
+          gamescope.start();
+          new ClipboardWatcher(eventPipe, logger, gamescope.open).start();
+        } else if (process.argv.includes(CLIPBOARD_WATCH_FLAG)) {
+          // no hotkeys and no simulated keys: under gamescope they don't reach the game
+          new ClipboardWatcher(eventPipe, logger).start();
+        } else {
+          uIOhook.start();
+          console.log("uIOhook started");
+        }
         const port = await startServer(appUpdater, logger);
         // TODO: move up (currently crashes)
         logger.write(`info ${os.type()} ${os.release} / v${app.getVersion()}`);

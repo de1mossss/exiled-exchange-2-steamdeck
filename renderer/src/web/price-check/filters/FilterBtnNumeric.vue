@@ -1,5 +1,8 @@
 <template>
-  <div :class="[$style.btn, { [$style.active]: !filter.disabled }]">
+  <div
+    :class="[$style.btn, { [$style.active]: !filter.disabled }]"
+    data-gamepad="row"
+  >
     <button @click="filter.disabled = !filter.disabled" class="pl-2">
       {{ name }}
     </button>

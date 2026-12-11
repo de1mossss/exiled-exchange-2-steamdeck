@@ -1,5 +1,6 @@
 import path from "path";
-import { BrowserWindow, dialog, shell, Menu } from "electron";
+import { execFile } from "node:child_process";
+import { BrowserWindow, dialog, shell, Menu, screen } from "electron";
 import {
   OverlayController,
   OVERLAY_WINDOW_OPTS,
@@ -7,6 +8,8 @@ import {
 import type { ServerEvents } from "../server";
 import type { Logger } from "../RemoteLogger";
 import type { GameWindow } from "./GameWindow";
+import { GAMESCOPE_OVERLAY_FLAG } from "../gamescope/GamescopeMode";
+import { hostEnv } from "../gamescope/hostEnv";
 
 export class OverlayWindow {
   public isInteractable = false;
@@ -16,6 +19,9 @@ export class OverlayWindow {
   private isOverlayKeyUsed = false;
   private shouldShowOverlay = true;
   private hideOverlayOnBlur = false;
+  // Steam Deck Gaming Mode: a gamescope external overlay instead of a window
+  // attached to the game (the game is on another Xwayland display)
+  private isGamescope = process.argv.includes(GAMESCOPE_OVERLAY_FLAG);
 
   constructor(
     private server: ServerEvents,
@@ -34,6 +40,11 @@ export class OverlayWindow {
     });
 
     if (process.argv.includes("--no-overlay")) return;
+
+    if (this.isGamescope) {
+      this.createGamescopeWindow();
+      return;
+    }
 
     this.server.onEventAnyClient("OVERLAY->MAIN::render-state", (e) => {
       this.shouldShowOverlay = e.shouldShow;
@@ -127,8 +138,65 @@ export class OverlayWindow {
     hideOverlayOnBlur: boolean,
   ) {
     this.overlayKey = overlayKey;
+    if (this.isGamescope) return;
     this.poeWindow.attach(this.window, windowTitle);
     this.hideOverlayOnBlur = hideOverlayOnBlur;
+  }
+
+  showGamescopeOverlay() {
+    if (!this.window || this.window.isVisible()) return;
+    this.window.showInactive();
+  }
+
+  hideGamescopeOverlay() {
+    // let the renderer hide the price check first, then unmap the window,
+    // so gamescope doesn't keep it as the external overlay (e.g. over MangoHud)
+    setTimeout(() => {
+      this.window?.hide();
+    }, 100);
+  }
+
+  private createGamescopeWindow() {
+    const { bounds } = screen.getPrimaryDisplay();
+    // gamescope stretches an external overlay to the whole screen
+    this.window = new BrowserWindow({
+      icon: path.join(__dirname, process.env.STATIC!, "icon.png"),
+      ...OVERLAY_WINDOW_OPTS,
+      ...bounds,
+      focusable: false,
+      webPreferences: {
+        allowRunningInsecureContent: false,
+        webviewTag: true,
+        spellcheck: false,
+      },
+    });
+    this.window.setMenu(null);
+    this.window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+
+    const xid = this.window.getNativeWindowHandle().readUInt32LE(0);
+    execFile(
+      "xprop",
+      [
+        "-id",
+        String(xid),
+        "-f",
+        "GAMESCOPE_EXTERNAL_OVERLAY",
+        "32c",
+        "-set",
+        "GAMESCOPE_EXTERNAL_OVERLAY",
+        "1",
+      ],
+      { env: hostEnv(), timeout: 2000 },
+      (err) => {
+        if (err) {
+          this.logger.write(`error [Overlay] xprop: ${err.message}`);
+        } else {
+          this.logger.write(
+            `info [Overlay] Gamescope external overlay 0x${xid.toString(16)}`,
+          );
+        }
+      },
+    );
   }
 
   private handleExtraCommands = (

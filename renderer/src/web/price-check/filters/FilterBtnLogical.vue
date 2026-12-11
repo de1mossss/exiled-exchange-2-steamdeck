@@ -1,5 +1,6 @@
 <template>
   <button
+    data-gamepad="row"
     :class="[
       $style.btn,
       { [$style.active]: active != null ? active : !filter.disabled },

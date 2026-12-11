@@ -1,5 +1,6 @@
 <template>
   <button
+    data-gamepad-skip
     :class="[$style.button, { [$style.limited]: isLimited }]"
     @click="showRateLimitState = !showRateLimitState"
     v-bind="$attrs"

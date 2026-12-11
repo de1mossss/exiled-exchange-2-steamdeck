@@ -19,5 +19,12 @@ You can change that as well.
 - `--no-updates` Disables automatic downloading of updates and, consequently,
 their installation.
 
+- `--clipboard-watch`
+Opens the price check whenever item text appears in the clipboard,
+instead of on the price check hotkey. Global hotkeys and simulated key
+presses are not started. You copy the item in game yourself (Ctrl+C),
+for example from a Steam Deck back button bound to Ctrl+C in Steam Input.
+Meant for Steam Deck Gaming Mode, usually together with `--no-overlay`.
+
 Since this tool is built on top of Electron/Chromium,
 it also inherits all [their command-line options](https://www.electronjs.org/docs/latest/api/command-line-switches).

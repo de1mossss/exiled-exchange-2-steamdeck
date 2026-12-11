@@ -57,6 +57,7 @@
           </template>
           <button
             v-if="menuItems.length >= 4"
+            data-gamepad-skip
             :class="$style['quit-btn']"
             @click="quit"
           >

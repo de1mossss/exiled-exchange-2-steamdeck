@@ -77,6 +77,7 @@ import { usePoeninja } from "@/web/background/Prices";
 import { useLeagues } from "@/web/background/Leagues";
 import { useClientLog } from "@/web/client-log/client-log";
 import DevWidget from "./DevWidget.vue";
+import { useGamepadNav } from "@/web/price-check/gamepad-nav";
 
 type WMID = Widget["wmId"];
 
@@ -201,6 +202,46 @@ export default defineComponent({
 
     function hide(wmId: WMID) {
       widgets.value.find((_) => _.wmId === wmId)!.wmWants = "hide";
+    }
+
+    // Steam Deck Gaming Mode: controller navigation (see gamepad-nav.ts)
+    const settingsWidget = () =>
+      widgets.value.find((w) => w.wmType === "settings");
+    const isSettingsShown = () => settingsWidget()?.wmWants === "show";
+    useGamepadNav({
+      getRoot() {
+        const widget = isSettingsShown()
+          ? settingsWidget()
+          : widgets.value.find((w) => w.wmType === "price-check");
+        return widget
+          ? document.getElementById(`widget-${widget.wmId}`)
+          : null;
+      },
+      openSettings() {
+        const settings = settingsWidget();
+        if (settings) show(settings.wmId);
+      },
+      back() {
+        const settings = settingsWidget();
+        if (!settings || settings.wmWants !== "show") return false;
+        hide(settings.wmId);
+        return true;
+      },
+    });
+    if (Host.isElectron) {
+      // the price check of a new item replaces open settings
+      Host.onEvent("MAIN->CLIENT::item-text", () => {
+        const settings = settingsWidget();
+        if (settings?.wmWants === "show") hide(settings.wmId);
+      });
+      // EE2 writes the config when its window loses focus, but under gamescope
+      // the overlay never has focus: save when settings or the overlay close
+      watch(isSettingsShown, (shown) => {
+        if (!shown) nextTick(() => saveConfig());
+      });
+      Host.onEvent("MAIN->OVERLAY::focus-change", (state) => {
+        if (!state.overlay) nextTick(() => saveConfig());
+      });
     }
 
     function remove(wmId: WMID) {
