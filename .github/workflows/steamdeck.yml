@@ -1,12 +1,17 @@
 name: Steam Deck release
 
 # Builds the Linux AppImage with the Steam Deck mode and publishes it with the
-# install scripts as a GitHub release. Run by pushing a tag like deck-v0.16.4-1.
+# install and update scripts as a GitHub release. Runs on a pushed tag like
+# deck-v0.16.5-1, or from upstream-sync.yml with the tag to create.
 on:
   push:
     tags:
       - 'deck-v*'
   workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to create (deck-vX.Y.Z-N); empty: build only'
+        required: false
 
 permissions:
   contents: write
@@ -14,12 +19,16 @@ permissions:
 jobs:
   appimage:
     runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.tag }}
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
         with:
           node-version: 24
       - run: npm ci
+        working-directory: ./renderer
+      - run: npm run test
         working-directory: ./renderer
       - run: npm run build
         working-directory: ./renderer
@@ -35,16 +44,20 @@ jobs:
         run: |
           mkdir release
           cp main/dist/ExiledExchange2.AppImage deck/ee2-deck.sh deck/ee2-deck.service deck/uninstall.sh release/
-          # install.sh downloads the other files from this repository's releases
-          sed "s|__GITHUB_REPOSITORY__|${GITHUB_REPOSITORY}|" deck/install.sh > release/install.sh
+          # install.sh and update.sh download from this repository's releases
+          for script in install.sh update.sh; do
+            sed "s|__GITHUB_REPOSITORY__|${GITHUB_REPOSITORY}|" "deck/$script" > "release/$script"
+          done
+          echo "${TAG:-dev-${GITHUB_SHA::8}}" > release/VERSION
           chmod +x release/*.sh release/ExiledExchange2.AppImage
+          (cd release && sha256sum ExiledExchange2.AppImage ee2-deck.sh ee2-deck.service uninstall.sh update.sh install.sh VERSION > SHA256SUMS)
       - name: Publish release
-        if: startsWith(github.ref, 'refs/tags/')
+        if: env.TAG != ''
         env:
           GH_TOKEN: ${{ github.token }}
         run: >
-          gh release create "$GITHUB_REF_NAME" release/*
-          --title "Steam Deck $GITHUB_REF_NAME" --generate-notes
+          gh release create "$TAG" release/*
+          --target "$GITHUB_SHA" --title "Steam Deck $TAG" --generate-notes
       - uses: actions/upload-artifact@v7
         with:
           name: steamdeck-release

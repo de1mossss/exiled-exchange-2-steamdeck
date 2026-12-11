@@ -11,11 +11,36 @@
 #                             device at http://<deck-ip>:8584. This opens the EE2
 #                             server (config, trade proxy) to your whole network:
 #                             use it on a trusted home network only.
+#   EE2_AUTO_UPDATE=0         don't check GitHub for updates (see update.sh)
 #   EE2_EXTRA_ARGS="..."      extra command-line options for EE2
 set -euo pipefail
 
 APP_DIR="$(cd "$(dirname "$0")" && pwd)"
 APPIMAGE="$APP_DIR/ExiledExchange2.AppImage"
+
+# install the update update.sh downloaded last time, while EE2 is not running
+if [ -f "$APP_DIR/pending/VERSION" ]; then
+  for file in "$APP_DIR"/pending/*; do
+    name="$(basename "$file")"
+    case "$name" in
+      SHA256SUMS) ;;
+      ee2-deck.service)
+        install -m 644 "$file" "$HOME/.config/systemd/user/ee2-deck.service"
+        systemctl --user daemon-reload || true
+        ;;
+      *.sh | *.AppImage) install -m 755 "$file" "$APP_DIR/$name" ;;
+      *) install -m 644 "$file" "$APP_DIR/$name" ;;
+    esac
+  done
+  rm -rf "$APP_DIR/pending"
+  echo "Installed update $(cat "$APP_DIR/VERSION")"
+  # continue with the new version of this script
+  exec "$APP_DIR/ee2-deck.sh" "$@"
+fi
+
+if [ -x "$APP_DIR/update.sh" ]; then
+  "$APP_DIR/update.sh" &
+fi
 
 # gamescope runs two Xwayland servers: :0 (Steam, overlays) and :1 (the game).
 # EE2 lives on :0 next to the overlay; gamescope syncs the clipboard between them.
