@@ -1,0 +1,2 @@
+# keep the Steam Deck README when merging upstream (needs merge.ours.driver, see upstream-sync.yml)
+README.md merge=ours

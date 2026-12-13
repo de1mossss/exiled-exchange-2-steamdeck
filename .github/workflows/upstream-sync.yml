@@ -43,18 +43,24 @@ jobs:
           # the upstream author sometimes moves a release tag: take it as it is now
           git fetch --force "https://github.com/$UPSTREAM.git" "refs/tags/$tag:refs/tags/$tag"
           if git merge-base --is-ancestor "$tag" HEAD; then
-            echo "steamdeck already contains $tag"
-            exit 0
+            # merged earlier, perhaps by hand: release it if that hasn't happened
+            if gh release list --limit 100 --json tagName -q '.[].tagName' | grep -q "^deck-$tag-"; then
+              echo "steamdeck already contains and released $tag"
+              exit 0
+            fi
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            # .gitattributes: keep our README
+            git config merge.ours.driver true
+            if ! git merge --no-edit "$tag"; then
+              git merge --abort
+              fail "Merging $tag into steamdeck has conflicts."
+            fi
+            (cd renderer && npm ci && npm run test) || fail "Tests fail after merging $tag."
+            # GITHUB_TOKEN may not push changes to .github/workflows made upstream
+            git push origin HEAD:steamdeck || fail "Pushing the merge of $tag was refused."
           fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          if ! git merge --no-edit "$tag"; then
-            git merge --abort
-            fail "Merging $tag into steamdeck has conflicts."
-          fi
-          (cd renderer && npm ci && npm run test) || fail "Tests fail after merging $tag."
-          # GITHUB_TOKEN may not push changes to .github/workflows made upstream
-          git push origin HEAD:steamdeck || fail "Pushing the merge of $tag was refused."
           n=1
           while git ls-remote --exit-code --tags origin "deck-$tag-$n" >/dev/null; do n=$((n + 1)); done
           echo "release=deck-$tag-$n" >> "$GITHUB_OUTPUT"
